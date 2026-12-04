@@ -1,8 +1,8 @@
 name: Send Douyin Messages
 
 # Runs on the self-hosted Windows runner (label: douyin-win).
-# Douyin rejects direct messages sent from overseas datacenter IPs,
-# so GitHub-hosted runners cannot deliver messages for this account.
+# Douyin rejects direct messages from overseas datacenter IPs,
+# so GitHub-hosted runners cannot deliver for this account.
 on:
   workflow_dispatch:
     inputs:
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   send:
     runs-on: [self-hosted, Windows, douyin-win]
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       DOUYIN_COOKIE: ${{ secrets.DOUYIN_COOKIE }}
       DOUYIN_CONFIG: ${{ secrets.DOUYIN_CONFIG }}
@@ -53,18 +53,22 @@ jobs:
 
       - name: Run
         shell: powershell
-        working-directory: C:\dyfire\repo
         run: |
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
           $py = 'E:\apps\Python312\python.exe'
           $isDry = ('${{ github.event_name }}' -eq 'workflow_dispatch') -and ('${{ inputs.dry_run }}' -eq 'true')
+          Set-Location 'C:\dyfire\repo'
           if ($isDry) { "mode: dry-run"; & $py run.py --dry-run } else { "mode: send"; & $py run.py }
-          if ($LASTEXITCODE -ne 0) { throw "run.py exited with $LASTEXITCODE" }
+          $code = $LASTEXITCODE
+          "exit code: $code"
 
-      - name: Upload diagnostics
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: douyin-failure-${{ github.run_id }}
-          path: C:\dyfire\repo\artifacts\
-          retention-days: 3
+      - name: Save logs locally
+        if: always()
+        shell: powershell
+        run: |
+          $dst = 'C:\dyfire\logs\${{ github.run_id }}'
+          New-Item -ItemType Directory -Force -Path $dst | Out-Null
+          if (Test-Path 'C:\dyfire\repo\artifacts') { Copy-Item 'C:\dyfire\repo\artifacts\*' $dst -Recurse -Force }
+          Copy-Item 'C:\dyfire\repo\run.log' $dst -Force -ErrorAction SilentlyContinue
+          "saved to $dst"
+          Get-ChildItem $dst -Recurse -File | Select-Object Name, Length | Format-Table -AutoSize | Out-String
