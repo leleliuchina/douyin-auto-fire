@@ -32,9 +32,10 @@ jobs:
       WEBHOOK_TEMPLATE: ${{ secrets.WEBHOOK_TEMPLATE }}
       HEADLESS: "true"
       PYTHONIOENCODING: "utf-8"
+      PYTHONUTF8: "1"
     steps:
       - name: Check local project
-        shell: pwsh
+        shell: powershell
         run: |
           $repo = 'C:\dyfire\repo'
           if (-not (Test-Path $repo)) { throw "local project dir missing: $repo" }
@@ -42,7 +43,7 @@ jobs:
           "python: " + (& 'E:\apps\Python312\python.exe' --version)
 
       - name: Write protected configuration
-        shell: pwsh
+        shell: powershell
         run: |
           if ([string]::IsNullOrWhiteSpace($env:DOUYIN_CONFIG)) { throw "missing secret DOUYIN_CONFIG" }
           if ([string]::IsNullOrWhiteSpace($env:DOUYIN_COOKIE)) { throw "missing secret DOUYIN_COOKIE" }
@@ -51,9 +52,10 @@ jobs:
           "config.json bytes: " + (Get-Item $path).Length
 
       - name: Run
-        shell: pwsh
+        shell: powershell
         working-directory: C:\dyfire\repo
         run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
           $py = 'E:\apps\Python312\python.exe'
           $isDry = ('${{ github.event_name }}' -eq 'workflow_dispatch') -and ('${{ inputs.dry_run }}' -eq 'true')
           if ($isDry) { "mode: dry-run"; & $py run.py --dry-run } else { "mode: send"; & $py run.py }
